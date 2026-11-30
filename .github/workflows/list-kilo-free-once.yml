@@ -1,0 +1,29 @@
+name: One-time free model names lookup
+on:
+  push:
+    branches:
+      - experiment/kilo-free-deepseek-probe-20261130
+    paths:
+      - .github/workflows/list-kilo-free-once.yml
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: List exact free-model names from Kilo
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          req=urllib.request.Request('https://ai-gateway.kilo.ai/api/v1/models',headers={'User-Agent':'ai-research-agent-model-list'})
+          with urllib.request.urlopen(req,timeout=30) as response:
+              rows=json.load(response)['data']
+          free=[(r['id'],r.get('name','')) for r in rows if r.get('isFree') is True]
+          print('KILO_FREE_COUNT',len(free))
+          for id,name in free:
+              print('KILO_FREE_MODEL',id,'|',name)
+          PY

@@ -26,6 +26,7 @@ from .publication import PublicationLedger, digest_key
 from .content_enrichment import enrich
 from .editorial_policy import industry_eligible
 from .tech_digest import API
+from .ai_providers import request_kilo
 
 # The V5 orchestrator injects the single shared queue; standalone legacy calls
 # retain their original synchronous behavior.
@@ -296,7 +297,7 @@ def _request_ai(messages, max_tokens, metrics, model=None):
         raise RuntimeError("Empty AI response")
     return result
 
-def _request_parsed_ai(messages, max_tokens, metrics, stage):
+def _request_parsed_nvidia(messages, max_tokens, metrics, stage):
     """Validate JSON, then switch from the primary to the backup model if needed.
 
     No model response bypasses the existing event or summary validation.
@@ -347,6 +348,36 @@ def _request_parsed_ai(messages, max_tokens, metrics, stage):
                   f"to={models[model_index + 1]} reason={type(last_error).__name__}",
                   flush=True)
     raise last_error
+
+
+
+def _request_parsed_ai(messages, max_tokens, metrics, stage):
+    """Run primary Kilo Free Pool first, then existing NVIDIA model chain.
+
+    Per-stage semantic validation remains in the calling services; this layer
+    only guarantees a parseable JSON object. One Kilo attempt per request
+    avoids long retry delays on quota/network errors. NVIDIA's existing primary
+    and fallback remain unchanged. Set AI_PRIMARY_PROVIDER=nvidia to restore
+    the previous behavior without code changes.
+    """
+    primary = os.getenv("AI_PRIMARY_PROVIDER", "kilo").strip().lower()
+    if primary == "nvidia":
+        return _request_parsed_nvidia(messages, max_tokens, metrics, stage)
+    if primary != "kilo":
+        raise ValueError(f"Unsupported AI_PRIMARY_PROVIDER={primary!r}")
+    try:
+        raw = request_kilo(messages, max_tokens, metrics,
+                           scheduler=_AI_REQUEST_SCHEDULER)
+        parsed = _parse_json(raw)
+        print(f"AI_MODEL_SUCCESS stage={stage} provider=kilo "
+              f"model={os.getenv('KILO_MODEL', 'kilo-auto/free')}", flush=True)
+        return parsed
+    except (ValueError, RuntimeError, urllib.error.HTTPError,
+            urllib.error.URLError, TimeoutError, OSError,
+            json.JSONDecodeError) as exc:
+        print(f"AI_PROVIDER_FALLBACK stage={stage} from=kilo to=nvidia "
+              f"reason={type(exc).__name__}", flush=True)
+        return _request_parsed_nvidia(messages, max_tokens, metrics, stage)
 
 
 def shortlist(candidates, metrics, target=DEFAULT_SELECT, oversample=False):

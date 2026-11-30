@@ -6,6 +6,11 @@ from src.rss_source import rss_discover,FEEDS
 from src.github_source import github_discover
 
 class V42SelectionTests(unittest.TestCase):
+    def setUp(self):
+        provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia"})
+        provider_env.start()
+        self.addCleanup(provider_env.stop)
+
     def test_source_coverage(self):
         self.assertGreaterEqual(len(FEEDS["gaming"]),3)
         self.assertTrue(any("semiengineering" in url for _,url in FEEDS["finance"]))

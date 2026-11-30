@@ -15,6 +15,11 @@ CATEGORIES = {
 }
 
 class V3Tests(unittest.TestCase):
+    def setUp(self):
+        provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia"})
+        provider_env.start()
+        self.addCleanup(provider_env.stop)
+
     def test_first_discord_title_includes_taiwan_issue_date(self):
         messages = format_wide_messages([], REAL_CATEGORIES, issue_date=date(2026, 11, 9))
         self.assertIn("# 🛰️ 2026/11/09 科技快訊", messages[0])

@@ -1,0 +1,76 @@
+name: One-time ERNIE 5.5 Flash free inference check
+on:
+  push:
+    branches:
+      - experiment/kilo-free-deepseek-probe-20261130
+    paths:
+      - .github/workflows/ernie-free-smoke-once.yml
+permissions:
+  contents: read
+jobs:
+  ernie-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify explicit free status and test Traditional Chinese editorial JSON
+        run: |
+          python - <<'PY'
+          import json,time,urllib.request,urllib.error
+          root='https://ai-gateway.kilo.ai/api/v1'
+          model='baidu/ernie-5.5-flash-preview:free'
+          headers={'Content-Type':'application/json','Accept':'application/json',
+                   'User-Agent':'ai-research-agent-ernie-smoke',
+                   'HTTP-Referer':'https://github.com/st930312/ai-research-agent',
+                   'X-Title':'AI Research Agent'}
+          def call(method,path,body=None,timeout=65):
+              data=json.dumps(body,ensure_ascii=False).encode() if body is not None else None
+              req=urllib.request.Request(root+path,data=data,headers=headers,method=method)
+              start=time.monotonic()
+              try:
+                  with urllib.request.urlopen(req,timeout=timeout) as r:
+                      payload=json.load(r); status=r.status
+              except urllib.error.HTTPError as exc:
+                  print('ERNIE_HTTP_FAIL',method,path,'status=',exc.code,
+                        'body=',exc.read(1500).decode(errors='replace'))
+                  raise
+              print('ERNIE_HTTP',method,path,'status=',status,
+                    'elapsed_s=',round(time.monotonic()-start,2))
+              return payload
+          listing=call('GET','/models',timeout=30)
+          matches=[r for r in listing.get('data',[]) if r.get('id')==model]
+          print('ERNIE_LIST_ENTRY',json.dumps([{k:x.get(k) for k in ('id','name','isFree','supported_parameters')} for x in matches],ensure_ascii=False))
+          assert len(matches)==1 and matches[0].get('isFree') is True,'model not explicitly free; refuse inference'
+          cases=[
+            ('選題判斷',[
+              {'id':1,'title':'晶片公司發布新型封裝技術','description':'已公布技術規格，尚未提供量產時程。'},
+              {'id':2,'title':'科技公司執行長被傳將離職','description':'僅有匿名論壇傳聞，官方未證實。'},
+              {'id':3,'title':'中央銀行公布利率決策','description':'決議利率不變，聲明指出仍關注通膨。'}],
+             '請依來源事實做新聞選題，嚴格回傳 JSON 物件 {"selected":[{"id":數字,"reason":"繁體中文理由"}]}。請優先可靠且具影響力的消息，未證實傳聞不得當成事實。'),
+            ('繁體中文摘要',[
+              {'id':1,'title':'某晶片公司公布封裝技術','description':'官方揭露研究成果，但未公布量產時間或價格。'}],
+             '依據以上資料，嚴格回傳 JSON 物件 {"summary":"120字內繁體中文新聞摘要","caveat":"一句話說明資訊限制"}。不得虛構數值或量產時間。')
+          ]
+          for title,articles,instruction in cases:
+              body={'model':model,'stream':False,'max_tokens':850,'temperature':0.2,
+                    'messages':[{'role':'system','content':instruction},
+                                {'role':'user','content':json.dumps(articles,ensure_ascii=False)}]}
+              response=call('POST','/chat/completions',body)
+              choices=response.get('choices') or []
+              assert choices and isinstance(choices[0].get('message',{}).get('content'),str),'missing content'
+              text=choices[0]['message']['content'].strip()
+              print('ERNIE_CASE',title,'finish_reason=',choices[0].get('finish_reason'),
+                    'content=',json.dumps(text[:1300],ensure_ascii=False))
+              if text.startswith('```'):
+                  text=text.split('\n',1)[-1].rsplit('```',1)[0].strip()
+              result=json.loads(text)
+              if title=='選題判斷':
+                  assert isinstance(result.get('selected'),list)
+                  assert all(isinstance(x.get('id'),int) for x in result['selected'])
+              else:
+                  assert isinstance(result.get('summary'),str) and result['summary'].strip()
+                  assert isinstance(result.get('caveat'),str) and result['caveat'].strip()
+              print('ERNIE_JSON_PASS',title)
+          PY

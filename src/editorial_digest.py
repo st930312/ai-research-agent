@@ -26,7 +26,7 @@ from .publication import PublicationLedger, digest_key
 from .content_enrichment import enrich
 from .editorial_policy import industry_eligible
 from .tech_digest import API
-from .ai_providers import request_kilo
+from .ai_providers import request_kilo, ERNIE_MODEL, KILO_MODEL
 
 # The V5 orchestrator injects the single shared queue; standalone legacy calls
 # retain their original synchronous behavior.
@@ -352,32 +352,45 @@ def _request_parsed_nvidia(messages, max_tokens, metrics, stage):
 
 
 def _request_parsed_ai(messages, max_tokens, metrics, stage):
-    """Run primary Kilo Free Pool first, then existing NVIDIA model chain.
+    """Try ERNIE free, the existing NVIDIA chain, then Kilo automatic free.
 
-    Per-stage semantic validation remains in the calling services; this layer
-    only guarantees a parseable JSON object. One Kilo attempt per request
-    avoids long retry delays on quota/network errors. NVIDIA's existing primary
-    and fallback remain unchanged. Set AI_PRIMARY_PROVIDER=nvidia to restore
-    the previous behavior without code changes.
+    Each Kilo lane gets one attempt; NVIDIA retains its existing bounded
+    retry chain. All lanes share the injected FIFO scheduler. The caller's
+    semantic validation remains mandatory.
     """
-    primary = os.getenv("AI_PRIMARY_PROVIDER", "kilo").strip().lower()
+    primary = os.getenv("AI_PRIMARY_PROVIDER", "ernie").strip().lower()
     if primary == "nvidia":
         return _request_parsed_nvidia(messages, max_tokens, metrics, stage)
-    if primary != "kilo":
+    if primary not in ("ernie", "kilo"):
         raise ValueError(f"Unsupported AI_PRIMARY_PROVIDER={primary!r}")
-    try:
-        raw = request_kilo(messages, max_tokens, metrics,
-                           scheduler=_AI_REQUEST_SCHEDULER)
-        parsed = _parse_json(raw)
-        print(f"AI_MODEL_SUCCESS stage={stage} provider=kilo "
-              f"model={os.getenv('KILO_MODEL', 'kilo-auto/free')}", flush=True)
-        return parsed
-    except (ValueError, RuntimeError, urllib.error.HTTPError,
-            urllib.error.URLError, TimeoutError, OSError,
-            json.JSONDecodeError) as exc:
-        print(f"AI_PROVIDER_FALLBACK stage={stage} from=kilo to=nvidia "
-              f"reason={type(exc).__name__}", flush=True)
-        return _request_parsed_nvidia(messages, max_tokens, metrics, stage)
+
+    if primary == "kilo":
+        # Backwards-compatible emergency override, using original order.
+        order = [("kilo", KILO_MODEL), ("nvidia", None)]
+    else:
+        order = [("ernie", ERNIE_MODEL), ("nvidia", None),
+                 ("kilo-auto", KILO_MODEL)]
+
+    last_error = None
+    for index, (source, model) in enumerate(order):
+        try:
+            if source == "nvidia":
+                return _request_parsed_nvidia(messages, max_tokens, metrics, stage)
+            raw = request_kilo(messages, max_tokens, metrics,
+                               scheduler=_AI_REQUEST_SCHEDULER, model=model)
+            parsed = _parse_json(raw)
+            print(f"AI_MODEL_SUCCESS stage={stage} provider={source} model={model}",
+                  flush=True)
+            return parsed
+        except (ValueError, RuntimeError, urllib.error.HTTPError,
+                urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+            if index + 1 == len(order):
+                break
+            following = order[index + 1][0]
+            print(f"AI_PROVIDER_FALLBACK stage={stage} from={source} "
+                  f"to={following} reason={type(exc).__name__}", flush=True)
+    raise last_error
 
 
 def shortlist(candidates, metrics, target=DEFAULT_SELECT, oversample=False):

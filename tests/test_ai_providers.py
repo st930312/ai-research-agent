@@ -111,7 +111,7 @@ class KiloTransportTests(unittest.TestCase):
             request_kilo([], 100, self.metrics, opener=lambda *_a, **_k: FakeResponse())
 
     def test_length_truncated_content_is_rejected(self):
-        reply = {"choices": [{"message": {"content": '{"partial":'}},
+        reply = {"choices": [{"message": {"content": "incomplete"},
                               "finish_reason": "length"}]}
         class FakeResponse:
             def __enter__(self): return self

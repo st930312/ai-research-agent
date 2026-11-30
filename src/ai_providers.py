@@ -14,6 +14,8 @@ import urllib.request
 
 KILO_BASE = "https://ai-gateway.kilo.ai/api/v1"
 KILO_MODEL = "kilo-auto/free"
+ERNIE_MODEL = "baidu/ernie-5.5-flash-preview:free"
+ALLOWED_KEYLESS_MODELS = frozenset((KILO_MODEL, ERNIE_MODEL))
 
 
 class ProviderResponseError(RuntimeError):
@@ -27,9 +29,9 @@ def request_kilo(messages, max_tokens, metrics, *, scheduler=None, model=None, o
     the whole daily workflow on a quota error or transient gateway failure.
     """
     model = model or os.getenv("KILO_MODEL", KILO_MODEL)
-    if model != KILO_MODEL:
-        # Fail closed: a different catalog id might be a paid model.
-        raise ValueError("Only kilo-auto/free is enabled without a Kilo API key")
+    if model not in ALLOWED_KEYLESS_MODELS:
+        # Fail closed: unverified catalog IDs might require payment.
+        raise ValueError("Model is not in the verified keyless Kilo allowlist")
     base = os.getenv("KILO_BASE_URL", KILO_BASE).rstrip("/")
     if not base.startswith("https://"):
         raise ValueError("Kilo base URL must use HTTPS")

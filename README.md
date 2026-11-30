@@ -2,30 +2,31 @@
 
 Traditional-Chinese technology news, independent gaming discovery, and Taiwan premarket briefing. One Python process with concurrent collection, one NVIDIA API queue, Neon publication tracking, and Discord Markdown.
 
-## AI Provider routing (Kilo primary, NVIDIA fallback)
+## AI Provider routing (ERNIE → NVIDIA → Kilo Auto)
 
-As of this change, the scheduled V5 digest uses **Kilo Free Pool**
-(`kilo-auto/free`) as the primary AI source for structured generation.
-No Kilo API key is needed. When a Kilo request fails (network, quota,
-empty/truncated output, or invalid JSON), the same stage falls back to the
-existing NVIDIA Nemotron primary/backup chain. Existing source verification,
-stock fact-checking, and publication gates are unchanged; no Kilo output
-can bypass them.
+The scheduled V5 editorial generation tries the following **in order**:
+1. `baidu/ernie-5.5-flash-preview:free` via Kilo's keyless free pool.
+2. NVIDIA models (`NVIDIA_MODEL`, then `NVIDIA_FALLBACK_MODEL`).
+3. `kilo-auto/free` via Kilo's keyless free pool.
 
-- `AI_PRIMARY_PROVIDER=kilo` (default) selects keyless Kilo first.
-- `AI_PRIMARY_PROVIDER=nvidia` restores the old NVIDIA-only behavior.
-- `KILO_MODEL=kilo-auto/free` is the only supported keyless Kilo model;
-  other IDs are intentionally rejected to avoid accidentally using paid models.
-- `KILO_TIMEOUT_SECONDS=55` controls one Kilo request timeout.
-- `NVIDIA_API_KEY`, `NVIDIA_MODEL`, and `NVIDIA_FALLBACK_MODEL`
-  retain their original semantics for the fallback chain.
+Invalid JSON, timeout, 429, empty/truncated completion, or transport failure
+advances to the next provider. The existing NVIDIA retry/backup logic and
+source verification / Discord publication gates remain in place. All AI calls
+share one FIFO scheduler. Set `AI_PRIMARY_PROVIDER=nvidia` for NVIDIA-only
+emergency rollback; `AI_PRIMARY_PROVIDER=kilo` restores the earlier
+Kilo-Auto → NVIDIA behavior.
 
-The shared `AIRequestScheduler` remains FIFO and serializes Kilo and
-NVIDIA outbound AI requests. Kilo has **one attempt per stage**; if it
-fails, NVIDIA takes over without an additional Kilo retry delay.
-Kilo's free-auto router can select an underlying model on its own and
-**does not guarantee DeepSeek**. It also has availability/rate-limit and
-prompt-privacy caveats; do not send secrets in prompts.
+The independent **ERNIE Free Status Monitor** (`.github/workflows/ernie-free-monitor.yml`)
+checks Kilo's `/models` catalog daily. If the specific ERNIE ID disappears
+or becomes `isFree: false`, it sends one Discord warning using
+`DISCORD_WEBHOOK_URL` and records an open GitHub Issue so later checks
+do not repeat the alert. Once ERNIE is free again, the monitor closes the
+issue and a future removal can trigger a new warning. API/network errors and
+empty/malformed catalogs **never** count as model removal.
+Requires GitHub Issues enabled, GitHub Actions permission `issues: write`,
+and the existing Discord webhook secret. Free status is not a guarantee of
+successful inference or unlimited quota.
+
 
 ## V5 scheduled pipeline
 

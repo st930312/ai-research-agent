@@ -5,6 +5,7 @@ on:
       - experiment/kilo-free-deepseek-probe-20261130
     paths:
       - .github/workflows/kilo-free-probe.yml
+      - scripts/probe_kilo_free.py
 permissions:
   contents: read
 jobs:

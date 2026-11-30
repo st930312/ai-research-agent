@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import os
-import urllib.parse
+import urllib.error
 import urllib.request
 
 from .ai_providers import ERNIE_MODEL, KILO_BASE
@@ -66,7 +66,7 @@ def find_open_alert(repo, token, *, api=issue_request):
         if not isinstance(issues, list):
             raise ValueError("GitHub issues response must be a list")
         for issue in issues:
-            if "pull_request" not in issue and MARKER in issue.get("body", ""):
+            if "pull_request" not in issue and MARKER in (issue.get("body") or ""):
                 return issue
         if len(issues) < 100:
             return None
@@ -93,9 +93,15 @@ def send_discord_alert(webhook, *, opener=None):
                  "User-Agent": "AIResearchAgent-ErnieFreeMonitor"},
         method="POST",
     )
-    with opener(req, timeout=20) as response:
-        if response.status not in (200, 204):
-            raise RuntimeError(f"Discord alert rejected: HTTP {response.status}")
+    try:
+        with opener(req, timeout=20) as response:
+            if response.status not in (200, 204):
+                raise RuntimeError(f"Discord alert rejected: HTTP {response.status}")
+    except urllib.error.HTTPError as exc:
+        # Avoid writing the secret webhook URL into public Actions logs.
+        raise RuntimeError(f"Discord alert rejected: HTTP {exc.code}") from None
+    except urllib.error.URLError:
+        raise RuntimeError("Discord alert network failure") from None
 
 
 def check_once(*, catalog=None, api=issue_request, notify=send_discord_alert,

@@ -81,7 +81,7 @@ def send_discord_alert(webhook, *, opener=None):
     content = (
         "🚨 **AI 免費模型下架提醒**\n"
         "Kilo 的模型清單已不再將 **ERNIE 5.5 Flash Preview** "
-        f"（\`{ERNIE_MODEL}\`）列為免費。\n"
+        f"（`{ERNIE_MODEL}`）列為免費。\n"
         "日報將依備援順序使用 **NVIDIA → kilo-auto/free**（可用時）。\n"
         "此通知只在狀態首次轉為非免費時發送；恢復後若再次移除才會重發。"
     )

@@ -10,8 +10,6 @@ class EventAuditTests(unittest.TestCase):
         provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia"})
         provider_env.start()
         self.addCleanup(provider_env.stop)
-
-    def setUp(self):
         self.items = [
             {"id": 1, "category": "tech", "title": "Nvidia investigates CEO connection", "url": "https://one.example/a"},
             {"id": 2, "category": "tech", "title": "Jensen Huang memo disclosed", "url": "https://two.example/b"},

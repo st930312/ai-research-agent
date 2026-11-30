@@ -4,6 +4,11 @@ from src import editorial_digest as e
 
 class EditorialDigestTests(unittest.TestCase):
     def setUp(self):
+        # Legacy NVIDIA model-retry tests explicitly exercise the NVIDIA-only
+        # path; production now defaults to the Kilo primary provider.
+        provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia"})
+        provider_env.start()
+        self.addCleanup(provider_env.stop)
         self.candidates = []
         for i in range(1, 21):
             cat = ["ai", "github", "dev", "tech", "finance"][i % 5]

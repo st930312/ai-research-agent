@@ -7,6 +7,9 @@ from src.wide_discord import article_text
 
 class DraftIntegrityTests(unittest.TestCase):
     def setUp(self):
+        provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia"})
+        provider_env.start()
+        self.addCleanup(provider_env.stop)
         patcher = patch.object(e, "FALLBACK_MODEL", e.MODEL)
         patcher.start()
         self.addCleanup(patcher.stop)

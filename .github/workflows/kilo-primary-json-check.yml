@@ -1,0 +1,36 @@
+name: One-time Kilo primary JSON check
+on:
+  push:
+    branches:
+      - feat/kilo-primary-nvidia-fallback-20261130
+    paths:
+      - .github/workflows/kilo-primary-json-check.yml
+permissions:
+  contents: read
+jobs:
+  test-kilo-json:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test keyless Kilo JSON completion through production code
+        run: |
+          python - <<'PY'
+          import json
+          from src.ai_providers import request_kilo
+          from src.editorial_digest import _parse_json
+          examples = [
+              ('只回傳 JSON 物件 {"selected":[{"id":1,"category":"ai","importance":3}]}，不得加其他文字。', 450),
+              ('只回傳 JSON 物件，需有 market、overnight、events、flows、watch 五個字串欄位，每個各一個簡短中文句子，source_ids 為 [1]。', 650),
+          ]
+          for index,(prompt, limit) in enumerate(examples,1):
+              m={'calls':0, 'latencies':[]}
+              result=request_kilo([{'role':'user','content':prompt}], limit, m)
+              parsed=_parse_json(result)
+              print('KILO_JSON_PASS',index, 'keys=', sorted(parsed), 'chars=',len(result), 'latency=',m['latencies'][-1])
+              if index==1: assert isinstance(parsed.get('selected'),list), parsed
+              if index==2: assert all(isinstance(parsed.get(k),str) for k in ('market','overnight','events','flows','watch')), parsed
+          PY

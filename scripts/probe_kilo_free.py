@@ -74,6 +74,9 @@ def probe() -> int:
         print(f"KILO_LIST_FAIL status={status} payload={str(listing)[:350]}")
         return 2
     rows = listing.get("data")
+    if "raw_excerpt" in listing:
+        print(f"KILO_NON_JSON_BODY excerpt={json.dumps(listing['raw_excerpt'][:350])}")
+        return 3
     print("KILO_LIST_SHAPE"
           f" keys={sorted(list(listing.keys()))[:18]}"
           f" data_type={type(rows).__name__}"

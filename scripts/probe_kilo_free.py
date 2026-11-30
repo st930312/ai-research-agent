@@ -73,6 +73,15 @@ def probe() -> int:
     if status != 200:
         print(f"KILO_LIST_FAIL status={status} payload={str(listing)[:350]}")
         return 2
+    rows = listing.get("data")
+    print("KILO_LIST_SHAPE"
+          f" keys={sorted(list(listing.keys()))[:18]}"
+          f" data_type={type(rows).__name__}"
+          f" data_count={len(rows) if isinstance(rows, list) else -1}"
+          f" first_row_keys={sorted(list(rows[0].keys()))[:25] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else []}"
+          f" first_ids={[item.get('id') for item in rows[:5] if isinstance(item, dict)] if isinstance(rows, list) else []}"
+          f" first_free_flags={[item.get('isFree', '<missing>') for item in rows[:5] if isinstance(item, dict)] if isinstance(rows, list) else []}"
+          f" response_error={str(listing.get('error'))[:180] if listing.get('error') else None}")
     models = free_models(listing)
     deepseek = pick_deepseek(models)
     print("KILO_LIST_OK"

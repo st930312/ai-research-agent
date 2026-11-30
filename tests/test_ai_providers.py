@@ -97,7 +97,7 @@ class KiloTransportTests(unittest.TestCase):
 
     def test_rejects_other_models_without_a_key(self):
         with patch.dict("os.environ", {"KILO_MODEL": "deepseek/some-paid-model"}):
-            with self.assertRaisesRegex(ValueError, "Only kilo-auto/free"):
+            with self.assertRaisesRegex(ValueError, "verified keyless Kilo allowlist"):
                 request_kilo([], 100, self.metrics)
         self.assertEqual(self.metrics["calls"], 0)
 

@@ -32,10 +32,10 @@ def request_json(url: str, payload: dict[str, Any] | None = None,
     try:
         with opener(request, timeout=timeout) as response:
             status = response.status
-            text = response.read(100_000).decode("utf-8", errors="replace")
+            text = response.read(6_000_000).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as error:
         status = error.code
-        text = error.read(100_000).decode("utf-8", errors="replace")
+        text = error.read(300_000).decode("utf-8", errors="replace")
     try:
         result = json.loads(text)
     except ValueError:

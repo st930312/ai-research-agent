@@ -9,7 +9,7 @@ on:
       live_ai:
         type: boolean
         default: false
-        description: "Run AI editing (ERNIE free, NVIDIA, Kilo auto fallback)"
+        description: "Run AI editing (Muse Ember free, NVIDIA, Kilo auto fallback)"
       send_discord:
         type: boolean
         default: false
@@ -45,7 +45,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          AI_PRIMARY_PROVIDER: ernie
+          AI_PRIMARY_PROVIDER: muse
           KILO_MODEL: kilo-auto/free
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -1,29 +1,29 @@
-"""Offline tests for ERNIE-first routing and one-time free-status Discord alert."""
+"""Offline tests for MUSE-first routing and one-time free-status Discord alert."""
 import json
 import unittest
 import urllib.error
 from unittest.mock import patch
 
 from src import editorial_digest as editorial
-from src.ai_providers import ERNIE_MODEL, KILO_MODEL, request_kilo
-from src import ernie_free_monitor as monitor
+from src.ai_providers import MUSE_MODEL, KILO_MODEL, request_kilo
+from src import muse_free_monitor as monitor
 
 
-class ErnieRoutingTests(unittest.TestCase):
+class MuseRoutingTests(unittest.TestCase):
     def setUp(self):
         self.metrics = {"calls": 0, "latencies": []}
 
-    def test_ernie_first_no_fallback_on_valid_json(self):
-        with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "ernie"}), \
+    def test_muse_first_no_fallback_on_valid_json(self):
+        with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "muse"}), \
              patch.object(editorial, "request_kilo", return_value='{"ok":true}') as kilo, \
              patch.object(editorial, "_request_parsed_nvidia") as nvidia:
             result = editorial._request_parsed_ai([], 100, self.metrics, "shortlist")
         self.assertEqual(result, {"ok": True})
-        self.assertEqual(kilo.call_args.kwargs["model"], ERNIE_MODEL)
+        self.assertEqual(kilo.call_args.kwargs["model"], MUSE_MODEL)
         nvidia.assert_not_called()
 
-    def test_ernie_fails_then_nvidia_succeeds(self):
-        with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "ernie"}), \
+    def test_muse_fails_then_nvidia_succeeds(self):
+        with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "muse"}), \
              patch.object(editorial, "request_kilo",
                           side_effect=urllib.error.HTTPError("https://kilo.ai", 429, "limit", {}, None)) as kilo, \
              patch.object(editorial, "_request_parsed_nvidia", return_value={"ok": 2}) as nvidia:
@@ -34,17 +34,17 @@ class ErnieRoutingTests(unittest.TestCase):
 
     def test_nvidia_failure_uses_auto_free(self):
         def fake_kilo(*args, **kwargs):
-            if kwargs["model"] == ERNIE_MODEL:
+            if kwargs["model"] == MUSE_MODEL:
                 return "not JSON"
             return '{"ok":"auto"}'
-        with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "ernie"}), \
+        with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "muse"}), \
              patch.object(editorial, "request_kilo", side_effect=fake_kilo) as kilo, \
              patch.object(editorial, "_request_parsed_nvidia",
                           side_effect=RuntimeError("Missing NVIDIA_API_KEY")) as nvidia:
             result = editorial._request_parsed_ai([], 100, self.metrics, "stock_brief")
         self.assertEqual(result, {"ok": "auto"})
         self.assertEqual([c.kwargs["model"] for c in kilo.call_args_list],
-                         [ERNIE_MODEL, KILO_MODEL])
+                         [MUSE_MODEL, KILO_MODEL])
         nvidia.assert_called_once()
 
     def test_nvidia_only_emergency_rollback(self):
@@ -55,7 +55,7 @@ class ErnieRoutingTests(unittest.TestCase):
         kilo.assert_not_called()
         nvidia.assert_called_once()
 
-    def test_ernie_model_is_allowed_keyless(self):
+    def test_muse_model_is_allowed_keyless(self):
         payload = {"choices": [{"message": {"content": '{"ok":true}'}, "finish_reason": "stop"}]}
         class FakeResponse:
             def __enter__(self): return self
@@ -65,31 +65,31 @@ class ErnieRoutingTests(unittest.TestCase):
         def opener(req, timeout):
             captured.append(json.loads(req.data.decode()))
             return FakeResponse()
-        result = request_kilo([], 160, self.metrics, model=ERNIE_MODEL, opener=opener)
+        result = request_kilo([], 160, self.metrics, model=MUSE_MODEL, opener=opener)
         self.assertEqual(result, '{"ok":true}')
-        self.assertEqual(captured[0]["model"], ERNIE_MODEL)
+        self.assertEqual(captured[0]["model"], MUSE_MODEL)
 
 
-class ErnieMonitorTests(unittest.TestCase):
+class MuseMonitorTests(unittest.TestCase):
     def setUp(self):
         self.repo = "test/project"
         self.token = "test-token"
         self.webhook = "https://discord.com/api/webhooks/test/token"
-        self.good = {"data": [{"id": ERNIE_MODEL, "isFree": True},
+        self.good = {"data": [{"id": MUSE_MODEL, "isFree": True},
                               {"id": KILO_MODEL, "isFree": True}]}
-        self.bad = {"data": [{"id": ERNIE_MODEL, "isFree": False},
+        self.bad = {"data": [{"id": MUSE_MODEL, "isFree": False},
                              {"id": KILO_MODEL, "isFree": True}]}
 
     def test_catalog_free_and_removed_and_invalid(self):
-        self.assertTrue(monitor.ernie_free_state(self.good))
-        self.assertFalse(monitor.ernie_free_state(self.bad))
-        self.assertFalse(monitor.ernie_free_state({"data": [{"id": KILO_MODEL, "isFree": True}]}))
+        self.assertTrue(monitor.muse_free_state(self.good))
+        self.assertFalse(monitor.muse_free_state(self.bad))
+        self.assertFalse(monitor.muse_free_state({"data": [{"id": KILO_MODEL, "isFree": True}]}))
         for invalid in ({}, {"data": []}, {"data": "oops"},
-                        {"data": [{"id": ERNIE_MODEL}]},
+                        {"data": [{"id": MUSE_MODEL}]},
                         {"data": [{"id": None}]}):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):
-                    monitor.ernie_free_state(invalid)
+                    monitor.muse_free_state(invalid)
 
     def test_first_removal_notifies_once_and_records_issue(self):
         issues = []
@@ -144,7 +144,7 @@ class ErnieMonitorTests(unittest.TestCase):
             return Response()
         monitor.send_discord_alert(self.webhook, opener=opener)
         self.assertEqual(seen[0]["allowed_mentions"], {"parse": []})
-        self.assertIn("ERNIE", seen[0]["content"])
+        self.assertIn("Meta Muse Ember 1.1", seen[0]["content"])
 
 
 if __name__ == "__main__":

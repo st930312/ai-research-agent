@@ -1,6 +1,6 @@
-"""Daily ERNIE-free catalog monitor with state persisted in a GitHub Issue.
+"""Daily MUSE-free catalog monitor with state persisted in a GitHub Issue.
 
-A missing/paid ERNIE model sends one Discord alert per *removal episode*.
+A missing/paid MUSE model sends one Discord alert per *removal episode*.
 The issue stays open while unavailable and closes when free access returns.
 Catalog fetch errors never count as removals. No message on healthy startup.
 """
@@ -11,10 +11,10 @@ import os
 import urllib.error
 import urllib.request
 
-from .ai_providers import ERNIE_MODEL, KILO_BASE
+from .ai_providers import MUSE_MODEL, KILO_BASE
 
-MARKER = "<!-- ai-research-agent:ernie-free-removed -->"
-ISSUE_TITLE = "[AI monitor] ERNIE 5.5 Flash no longer free on Kilo"
+MARKER = "<!-- ai-research-agent:muse-ember-1.1-free-removed -->"
+ISSUE_TITLE = "[AI monitor] Meta Muse Ember 1.1 no longer free on Kilo"
 
 
 def fetch_json(url, *, headers=None, timeout=30, opener=None):
@@ -27,7 +27,7 @@ def fetch_json(url, *, headers=None, timeout=30, opener=None):
         return json.loads(data.decode("utf-8"))
 
 
-def ernie_free_state(catalog):
+def muse_free_state(catalog):
     """Return True / False; raise for invalid API payload (never infer removal)."""
     if not isinstance(catalog, dict) or not isinstance(catalog.get("data"), list):
         raise ValueError("Invalid Kilo models catalog; removal not established")
@@ -35,11 +35,11 @@ def ernie_free_state(catalog):
     if not rows or any(not isinstance(row, dict) or not isinstance(row.get("id"), str)
                        for row in rows):
         raise ValueError("Malformed/empty Kilo models catalog; removal not established")
-    matching = [row for row in rows if row["id"] == ERNIE_MODEL]
+    matching = [row for row in rows if row["id"] == MUSE_MODEL]
     if not matching:
         return False
     if len(matching) != 1 or not isinstance(matching[0].get("isFree"), bool):
-        raise ValueError("Ambiguous ERNIE free status; removal not established")
+        raise ValueError("Ambiguous MUSE free status; removal not established")
     return matching[0]["isFree"]
 
 
@@ -51,7 +51,7 @@ def issue_request(method, path, token, *, body=None, opener=None):
         headers={"Authorization": f"Bearer {token}",
                  "Accept": "application/vnd.github+json",
                  "Content-Type": "application/json",
-                 "User-Agent": "AIResearchAgent-ErnieFreeMonitor"},
+                 "User-Agent": "AIResearchAgent-MuseFreeMonitor"},
         method=method,
     )
     with opener(req, timeout=30) as response:
@@ -80,8 +80,8 @@ def send_discord_alert(webhook, *, opener=None):
     opener = opener or urllib.request.urlopen
     content = (
         "🚨 **AI 免費模型下架提醒**\n"
-        "Kilo 的模型清單已不再將 **ERNIE 5.5 Flash Preview** "
-        f"（`{ERNIE_MODEL}`）列為免費。\n"
+        "Kilo 的模型清單已不再將 **Meta Muse Ember 1.1** "
+        f"（`{MUSE_MODEL}`）列為免費。\n"
         "日報將依備援順序使用 **NVIDIA → kilo-auto/free**（可用時）。\n"
         "此通知只在狀態首次轉為非免費時發送；恢復後若再次移除才會重發。"
     )
@@ -90,7 +90,7 @@ def send_discord_alert(webhook, *, opener=None):
                                   "allowed_mentions": {"parse": []}},
                                  ensure_ascii=False).encode("utf-8"),
         headers={"Content-Type": "application/json",
-                 "User-Agent": "AIResearchAgent-ErnieFreeMonitor"},
+                 "User-Agent": "AIResearchAgent-MuseFreeMonitor"},
         method="POST",
     )
     try:
@@ -114,20 +114,20 @@ def check_once(*, catalog=None, api=issue_request, notify=send_discord_alert,
 
     if catalog is None:
         catalog = fetch_json(KILO_BASE + "/models",
-                             headers={"User-Agent": "AIResearchAgent-ErnieFreeMonitor"})
-    free = ernie_free_state(catalog)
+                             headers={"User-Agent": "AIResearchAgent-MuseFreeMonitor"})
+    free = muse_free_state(catalog)
     alert = find_open_alert(repo, token, api=api)
     if free:
         if alert:
             api("PATCH", f"/repos/{repo}/issues/{alert['number']}", token,
                 body={"state": "closed", "state_reason": "completed"})
-            print("ERNIE_FREE_RESTORED alert_issue_closed=true", flush=True)
+            print("MUSE_FREE_RESTORED alert_issue_closed=true", flush=True)
         else:
-            print("ERNIE_FREE_OK alert_issue_open=false", flush=True)
+            print("MUSE_FREE_OK alert_issue_open=false", flush=True)
         return "free"
 
     if alert:
-        print(f"ERNIE_NOT_FREE_ALREADY_ALERTED issue={alert['number']}", flush=True)
+        print(f"MUSE_NOT_FREE_ALREADY_ALERTED issue={alert['number']}", flush=True)
         return "already_alerted"
 
     # Discord must succeed before we record the alert as sent. If it fails,
@@ -136,9 +136,9 @@ def check_once(*, catalog=None, api=issue_request, notify=send_discord_alert,
     created = api("POST", f"/repos/{repo}/issues", token,
                   body={"title": ISSUE_TITLE,
                         "body": MARKER + "\n"
-                                "Open while ERNIE is not explicitly free in Kilo's catalog.\n"
+                                "Open while MUSE is not explicitly free in Kilo's catalog.\n"
                                 "Created after the Discord notification was sent."})
-    print(f"ERNIE_NOT_FREE_ALERT_SENT issue={created['number']}", flush=True)
+    print(f"MUSE_NOT_FREE_ALERT_SENT issue={created['number']}", flush=True)
     return "alerted"
 
 

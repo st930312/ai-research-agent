@@ -26,7 +26,7 @@ from .publication import PublicationLedger, digest_key
 from .content_enrichment import enrich
 from .editorial_policy import industry_eligible
 from .tech_digest import API
-from .ai_providers import request_kilo, ERNIE_MODEL, KILO_MODEL
+from .ai_providers import request_kilo, MUSE_MODEL, KILO_MODEL
 
 # The V5 orchestrator injects the single shared queue; standalone legacy calls
 # retain their original synchronous behavior.
@@ -352,23 +352,23 @@ def _request_parsed_nvidia(messages, max_tokens, metrics, stage):
 
 
 def _request_parsed_ai(messages, max_tokens, metrics, stage):
-    """Try ERNIE free, the existing NVIDIA chain, then Kilo automatic free.
+    """Try Muse Ember free, the existing NVIDIA chain, then Kilo automatic free.
 
     Each Kilo lane gets one attempt; NVIDIA retains its existing bounded
     retry chain. All lanes share the injected FIFO scheduler. The caller's
     semantic validation remains mandatory.
     """
-    primary = os.getenv("AI_PRIMARY_PROVIDER", "ernie").strip().lower()
+    primary = os.getenv("AI_PRIMARY_PROVIDER", "muse").strip().lower()
     if primary == "nvidia":
         return _request_parsed_nvidia(messages, max_tokens, metrics, stage)
-    if primary not in ("ernie", "kilo"):
+    if primary not in ("muse", "kilo"):
         raise ValueError(f"Unsupported AI_PRIMARY_PROVIDER={primary!r}")
 
     if primary == "kilo":
         # Backwards-compatible emergency override, using original order.
         order = [("kilo", KILO_MODEL), ("nvidia", None)]
     else:
-        order = [("ernie", ERNIE_MODEL), ("nvidia", None),
+        order = [("muse", MUSE_MODEL), ("nvidia", None),
                  ("kilo-auto", KILO_MODEL)]
 
     last_error = None

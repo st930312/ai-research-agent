@@ -1,4 +1,4 @@
-name: Monitor ERNIE 5.5 Flash free status
+name: Monitor Meta Muse Ember 1.1 free status
 on:
   schedule:
     # 03:20 Asia/Taipei, independently of the daily digest.
@@ -10,7 +10,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: ernie-free-status-alert
+  group: muse-ember-free-status-alert
   cancel-in-progress: false
 
 jobs:
@@ -27,4 +27,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: python -m src.ernie_free_monitor
+        run: python -m src.muse_free_monitor

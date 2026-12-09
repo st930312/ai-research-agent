@@ -144,7 +144,7 @@ class MuseMonitorTests(unittest.TestCase):
             return Response()
         monitor.send_discord_alert(self.webhook, opener=opener)
         self.assertEqual(seen[0]["allowed_mentions"], {"parse": []})
-        self.assertIn("MUSE", seen[0]["content"])
+        self.assertIn("Meta Muse Ember 1.1", seen[0]["content"])
 
 
 if __name__ == "__main__":

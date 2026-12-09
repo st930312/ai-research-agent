@@ -2,30 +2,30 @@
 
 Traditional-Chinese technology news, independent gaming discovery, and Taiwan premarket briefing. One Python process with concurrent collection, one NVIDIA API queue, Neon publication tracking, and Discord Markdown.
 
-## AI Provider routing (ERNIE → NVIDIA → Kilo Auto)
+## AI Provider routing (Meta Muse Ember → NVIDIA → Kilo Auto)
 
-The scheduled V5 editorial generation tries the following **in order**:
-1. `baidu/ernie-5.5-flash-preview:free` via Kilo's keyless free pool.
-2. NVIDIA models (`NVIDIA_MODEL`, then `NVIDIA_FALLBACK_MODEL`).
-3. `kilo-auto/free` via Kilo's keyless free pool.
+Scheduled V5 editorial generation tries, in this order:
+1. `meta/muse-ember-1.1:free` via Kilo's keyless free API.
+2. NVIDIA models (`NVIDIA_MODEL` then `NVIDIA_FALLBACK_MODEL`).
+3. `kilo-auto/free` as last fallback.
 
-Invalid JSON, timeout, 429, empty/truncated completion, or transport failure
-advances to the next provider. The existing NVIDIA retry/backup logic and
-source verification / Discord publication gates remain in place. All AI calls
-share one FIFO scheduler. Set `AI_PRIMARY_PROVIDER=nvidia` for NVIDIA-only
-emergency rollback; `AI_PRIMARY_PROVIDER=kilo` restores the earlier
-Kilo-Auto → NVIDIA behavior.
+Invalid JSON, HTTP 429/errors, timeouts, empty/truncated output, or transport
+failures advance to the next provider. The existing NVIDIA retries and all
+news-validation/Discord-publication gates remain. All AI requests share a
+FIFO scheduler. `AI_PRIMARY_PROVIDER=nvidia` is an emergency NVIDIA-only
+override; `AI_PRIMARY_PROVIDER=kilo` keeps the older Kilo-Auto → NVIDIA path.
 
-The independent **ERNIE Free Status Monitor** (`.github/workflows/ernie-free-monitor.yml`)
-checks Kilo's `/models` catalog daily. If the specific ERNIE ID disappears
-or becomes `isFree: false`, it sends one Discord warning using
-`DISCORD_WEBHOOK_URL` and records an open GitHub Issue so later checks
-do not repeat the alert. Once ERNIE is free again, the monitor closes the
-issue and a future removal can trigger a new warning. API/network errors and
-empty/malformed catalogs **never** count as model removal.
-Requires GitHub Issues enabled, GitHub Actions permission `issues: write`,
-and the existing Discord webhook secret. Free status is not a guarantee of
-successful inference or unlimited quota.
+The independent **Muse Free Status Monitor** (`.github/workflows/muse-free-monitor.yml`)
+checks Kilo's `/models` catalog daily at approximately 03:20 Asia/Taipei
+(the hosted GitHub scheduler can be delayed). If the exact Muse model ID is
+missing or `isFree: false`, it sends a warning to the existing
+`DISCORD_WEBHOOK_URL` and opens a uniquely marked GitHub issue to prevent
+repeat warnings. Once the model is free again, it closes that issue and
+re-arms notifications for another removal. ERNIE's historical monitoring
+issue is kept separate. Catalog fetch failure, malformed or empty results
+do **not** count as model removal. The workflow requires `issues: write`
+and the existing Discord webhook secret; no additional secrets are needed.
+A free flag does not guarantee model availability or unlimited requests.
 
 
 ## V5 scheduled pipeline

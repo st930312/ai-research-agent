@@ -1,0 +1,47 @@
+name: One-time alternate free models Dec 13
+on:
+  push:
+    branches:
+      - ops/extra-free-model-check-20261213
+    paths:
+      - .github/workflows/free-alternates-smoke.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Test free candidates on Kilo keyless gateway
+        run: |
+          python - <<'PY'
+          import json,time,urllib.request
+          base='https://ai-gateway.kilo.ai/api/v1'
+          headers={'Content-Type':'application/json','User-Agent':'ai-research-agent-free-sample','HTTP-Referer':'https://github.com/st930312/ai-research-agent','X-Title':'AI Research Agent'}
+          with urllib.request.urlopen(urllib.request.Request(base+'/models',headers=headers),timeout=15) as res:
+              free={x['id'] for x in json.load(res)['data'] if x.get('isFree') is True}
+          test_ids=['nvidia/nemotron-3.5-super-vl:free','nvidia/nemotron-3.5-lightning:free','scaledown/toolcall:free','reflection/beam-contributor','openrouter/free','stealth/glyph-cluster']
+          for model in test_ids:
+              if model not in free:
+                  print('CHECK_SKIP',model,'not free',flush=True);continue
+              data={'model':model,'stream':False,'max_tokens':650,'temperature':0.2,'messages':[{'role':'system','content':'你是繁體中文科技新聞編輯，請只輸出合法 JSON 物件。'}, {'role':'user','content':'消息1：晶片公司公布封裝技術，但未提供量產日期。消息2：網友匿名猜測 CEO 辭職。只回傳 {"selected":[{"id":1,"reason":"繁體中文原因"}]}，拒絕未證實傳聞。'}]}
+              if model.startswith('nvidia/nemotron-3'):
+                  data['chat_template_kwargs']={'enable_thinking':False}
+              req=urllib.request.Request(base+'/chat/completions',headers=headers,data=json.dumps(data,ensure_ascii=False).encode(),method='POST')
+              t=time.monotonic()
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as resp:
+                      body=json.load(resp)
+                  choice=(body.get('choices') or [{}])[0]
+                  raw=(choice.get('message') or {}).get('content') or ''
+                  if raw.strip().startswith('```'):
+                      raw=raw.strip().split('\n',1)[-1].rsplit('```',1)[0].strip()
+                  try:
+                      parsed=json.loads(raw)
+                      good=isinstance(parsed.get('selected'),list) and all(isinstance(x.get('id'),int) for x in parsed['selected'])
+                  except Exception:
+                      good=False
+                  print('CHECK_RESULT',model,'seconds=',round(time.monotonic()-t,2),'ok_json=',good,'finish=',choice.get('finish_reason'),'preview=',repr(raw[:240]),flush=True)
+              except Exception as e:
+                  print('CHECK_ERROR',model,'seconds=',round(time.monotonic()-t,2),'error=',type(e).__name__,'http=',getattr(e,'code',None),flush=True)
+          PY

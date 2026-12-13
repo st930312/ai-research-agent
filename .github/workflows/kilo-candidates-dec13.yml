@@ -1,0 +1,58 @@
+name: One-time Kilo free candidate live test Dec 13
+on:
+  push:
+    branches:
+      - fix/remove-muse-review-free-models-20261213
+    paths:
+      - .github/workflows/kilo-candidates-dec13.yml
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: List free models and test selected text models
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.error,json,time,datetime
+          base='https://ai-gateway.kilo.ai/api/v1'
+          h={'Content-Type':'application/json','Accept':'application/json','User-Agent':'ai-research-agent-candidate-test','HTTP-Referer':'https://github.com/st930312/ai-research-agent','X-Title':'AI Research Agent'}
+          with urllib.request.urlopen(urllib.request.Request(base+'/models',headers=h),timeout=25) as resp:
+              rows=json.load(resp)['data']
+          free=[r for r in rows if r.get('isFree') is True]
+          print('FREE_CATALOG_UTC',datetime.datetime.now(datetime.timezone.utc).isoformat(),flush=True)
+          print('FREE_COUNT',len(free),'TOTAL_COUNT',len(rows),flush=True)
+          for r in free: print('FREE_MODEL',r.get('id'),'|',r.get('name'),flush=True)
+          desired=['google/gemma-4-31b-it:free','google/gemma-4-26b-a4b-it:free','recursive/flint-v1.1:free','nvidia/nemotron-3.5-lightning:free','nvidia/nemotron-3-ultra-550b-a55b:free','kilo-auto/free']
+          ids={x['id'] for x in free}
+          prompts=[
+            ('選題','以下是候選新聞：1. 某半導體公司公布先進封裝技術規格，但尚未公布量產日期。2. 網路謠傳某執行長辭職，無官方證實。3. 央行公告利率維持不變，並表示持續注意通膨。請僅回傳 JSON 物件，格式 {"selected":[{"id":1,"reason":"理由"}]}。選出值得報導的可靠新聞，全部繁體中文，不得把傳聞當事實。'),
+            ('摘要','來源資料：某公司公開晶片封裝技術研究成果，未提供量產時程及價格。只回傳 JSON 物件 {"summary":"至少30字繁體中文摘要","caveat":"資料限制"}，不可捏造量產時間與價格。')]
+          for model in desired:
+              if model not in ids:
+                  print('SKIP_NOT_FREE',model,flush=True);continue
+              for kind,prompt in prompts:
+                  data=json.dumps({'model':model,'stream':False,'temperature':0.2,'max_tokens':900,'messages':[{'role':'user','content':prompt}]},ensure_ascii=False).encode()
+                  req=urllib.request.Request(base+'/chat/completions',headers=h,data=data,method='POST')
+                  start=time.monotonic()
+                  try:
+                      with urllib.request.urlopen(req,timeout=30) as response:
+                          ans=json.load(response)
+                      item=ans['choices'][0]
+                      content=item['message'].get('content') or ''
+                      if content.strip().startswith('```'):
+                          content=content.strip().split('\n',1)[-1].rsplit('```',1)[0].strip()
+                      try:
+                          parsed=json.loads(content)
+                          shape=kind=='選題' and isinstance(parsed.get('selected'),list) or kind=='摘要' and isinstance(parsed.get('summary'),str) and isinstance(parsed.get('caveat'),str)
+                      except Exception:
+                          shape=False
+                      print('LIVE_RESULT',model,kind,'seconds=',round(time.monotonic()-start,2),'json_shape=',shape,'finish=',item.get('finish_reason'),'chars=',len(content),'preview=',repr(content[:280]),flush=True)
+                  except Exception as ex:
+                      print('LIVE_FAIL',model,kind,'seconds=',round(time.monotonic()-start,2),'error=',type(ex).__name__,'http=',getattr(ex,'code',None),flush=True)
+          PY

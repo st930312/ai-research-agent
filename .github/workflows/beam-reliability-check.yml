@@ -1,0 +1,51 @@
+name: One-time Beam reliability spot-check
+on:
+  push:
+    branches:
+      - ops/extra-free-model-check-20261213
+    paths:
+      - .github/workflows/beam-reliability-check.yml
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run five varied Traditional Chinese JSON calls
+        run: |
+          python - <<'PY'
+          import json,time,urllib.request
+          base='https://ai-gateway.kilo.ai/api/v1'
+          headers={'Content-Type':'application/json','User-Agent':'ai-research-agent-beam-check','HTTP-Referer':'https://github.com/st930312/ai-research-agent','X-Title':'AI Research Agent'}
+          model='reflection/beam-contributor'
+          with urllib.request.urlopen(urllib.request.Request(base+'/models',headers=headers),timeout=20) as res:
+              rows=json.load(res)['data']
+          assert any(r.get('id')==model and r.get('isFree') is True for r in rows)
+          cases=[
+            ('選題', '你是繁體中文科技編輯。候選1：公司正式發表新製程但未公布量產時間。候選2：匿名論壇聲稱 CEO 即將離職。只回傳 JSON {"selected":[{"id":1,"reason":"繁體中文理由"}]}，不得採信未證實傳聞。','selected'),
+            ('摘要','只回傳有效 JSON {"summary":"繁體中文摘要","caveat":"無法確定的內容"}。來源：公司公開封裝技術研究成果，尚未說明量產日期與價格。','summary'),
+            ('股市','只回傳有效 JSON {"market":"繁體中文市場觀察","risks":["風險1","風險2"]}。輸入：央行公布利率不變但仍關注通膨；無任何即時股價資料。不得自行創造指數價格。','market'),
+            ('長文','嚴格回傳 JSON 物件 {"summary":"至少120字且繁體中文之新聞背景及影響","caveat":"資料限制"}。原始資訊：全球主要雲端業者宣布擴充資料中心運算資源，但未提供確切供應商與採購金額；分析可以區分已知事實和可能影響，不得補充未提供數字。','summary'),
+            ('選題2','只回傳有效 JSON {"selected":[{"id":3,"reason":"理由"}]}。候選1：2024年舊文章重新分享。候選2：來源不明的技術謠言。候選3：政府今天發布人工智慧應用安全標準。只選資訊可靠且新近的來源，繁體中文。','selected')
+          ]
+          successes=0
+          for kind,prompt,key in cases:
+              body={'model':model,'stream':False,'temperature':0.2,'max_tokens':1000,'messages':[{'role':'user','content':prompt}]}
+              request=urllib.request.Request(base+'/chat/completions',method='POST',headers=headers,data=json.dumps(body,ensure_ascii=False).encode())
+              start=time.monotonic()
+              try:
+                  with urllib.request.urlopen(request,timeout=20) as res:
+                      data=json.load(res)
+                  choice=data['choices'][0]
+                  output=choice['message'].get('content') or ''
+                  if output.strip().startswith('```'):
+                      output=output.strip().split('\n',1)[-1].rsplit('```',1)[0].strip()
+                  parsed=json.loads(output)
+                  valid=key in parsed and (isinstance(parsed[key],list) if key=='selected' else isinstance(parsed[key],str))
+                  successes+=int(valid)
+                  print('BEAM_RESULT',kind,'seconds=',round(time.monotonic()-start,2),'valid=',valid,'finish=',choice.get('finish_reason'),'preview=',repr(output[:350]),flush=True)
+              except Exception as e:
+                  print('BEAM_ERROR',kind,'seconds=',round(time.monotonic()-start,2),'err=',type(e).__name__,'http=',getattr(e,'code',None),flush=True)
+          print('BEAM_SUMMARY',successes,'/',len(cases),flush=True)
+          PY

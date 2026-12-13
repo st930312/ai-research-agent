@@ -2,30 +2,24 @@
 
 Traditional-Chinese technology news, independent gaming discovery, and Taiwan premarket briefing. One Python process with concurrent collection, one NVIDIA API queue, Neon publication tracking, and Discord Markdown.
 
-## AI Provider routing (Meta Muse Ember → NVIDIA → Kilo Auto)
+## AI Provider routing (NVIDIA → Kilo Auto)
 
-Scheduled V5 editorial generation tries, in this order:
-1. `meta/muse-ember-1.1:free` via Kilo's keyless free API.
-2. NVIDIA models (`NVIDIA_MODEL` then `NVIDIA_FALLBACK_MODEL`).
-3. `kilo-auto/free` as last fallback.
+The scheduled V5 editorial pipeline no longer uses Muse Ember. Recent daily runs
+showed frequent timeout/empty-response failures despite Muse retaining an
+`isFree: true` catalog flag. Muse has been removed from the keyless allowlist.
 
-Invalid JSON, HTTP 429/errors, timeouts, empty/truncated output, or transport
-failures advance to the next provider. The existing NVIDIA retries and all
-news-validation/Discord-publication gates remain. All AI requests share a
-FIFO scheduler. `AI_PRIMARY_PROVIDER=nvidia` is an emergency NVIDIA-only
-override; `AI_PRIMARY_PROVIDER=kilo` keeps the older Kilo-Auto → NVIDIA path.
+The order is:
+1. NVIDIA `NVIDIA_MODEL` (then `NVIDIA_FALLBACK_MODEL`).
+2. Keyless `kilo-auto/free` only if both NVIDIA model attempts fail.
 
-The independent **Muse Free Status Monitor** (`.github/workflows/muse-free-monitor.yml`)
-checks Kilo's `/models` catalog daily at approximately 03:20 Asia/Taipei
-(the hosted GitHub scheduler can be delayed). If the exact Muse model ID is
-missing or `isFree: false`, it sends a warning to the existing
-`DISCORD_WEBHOOK_URL` and opens a uniquely marked GitHub issue to prevent
-repeat warnings. Once the model is free again, it closes that issue and
-re-arms notifications for another removal. ERNIE's historical monitoring
-issue is kept separate. Catalog fetch failure, malformed or empty results
-do **not** count as model removal. The workflow requires `issues: write`
-and the existing Discord webhook secret; no additional secrets are needed.
-A free flag does not guarantee model availability or unlimited requests.
+Existing retry and validation logic remains. Requests still share the FIFO
+scheduler, and invalid/incomplete articles never bypass publication checks.
+Set `AI_PRIMARY_PROVIDER=kilo` to prefer Kilo Auto over NVIDIA, or
+`AI_PRIMARY_PROVIDER=nvidia_only` to disable Kilo fallback entirely.
+
+The obsolete Muse free-tier monitoring workflow is retired. Free-tier catalog
+status alone does not guarantee successful inference. Additional candidates
+should pass a longer, real-world editorial trial before production promotion.
 
 
 ## V5 scheduled pipeline

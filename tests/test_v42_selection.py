@@ -7,7 +7,7 @@ from src.github_source import github_discover
 
 class V42SelectionTests(unittest.TestCase):
     def setUp(self):
-        provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia"})
+        provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia_only"})
         provider_env.start()
         self.addCleanup(provider_env.stop)
 

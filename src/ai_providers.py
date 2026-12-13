@@ -14,8 +14,7 @@ import urllib.request
 
 KILO_BASE = "https://ai-gateway.kilo.ai/api/v1"
 KILO_MODEL = "kilo-auto/free"
-MUSE_MODEL = "meta/muse-ember-1.1:free"
-ALLOWED_KEYLESS_MODELS = frozenset((KILO_MODEL, MUSE_MODEL))
+ALLOWED_KEYLESS_MODELS = frozenset((KILO_MODEL,))
 
 
 class ProviderResponseError(RuntimeError):

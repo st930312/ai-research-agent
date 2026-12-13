@@ -8,7 +8,7 @@ from src.wide_discord import article_text
 
 class RoundupTests(unittest.TestCase):
     def setUp(self):
-        provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia"})
+        provider_env = patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia_only"})
         provider_env.start()
         self.addCleanup(provider_env.stop)
 

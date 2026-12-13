@@ -11,6 +11,24 @@ class ModelRouteTests(unittest.TestCase):
     def setUp(self):
         self.metrics = {"calls": 0, "latencies": []}
 
+    def test_unconfigured_default_avoids_kilo_auto(self):
+        # Auto Free can dynamically select a model the user excluded.
+        with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": ""}), \
+             patch.object(editorial, "_request_parsed_nvidia",
+                          return_value={"ok": True}) as n, \
+             patch.object(editorial, "request_kilo") as k:
+            # Empty env is an invalid override; actual default is unset.
+            with self.assertRaisesRegex(ValueError, "Unsupported AI_PRIMARY_PROVIDER"):
+                editorial._request_parsed_ai([], 150, self.metrics, "draft")
+        with patch.dict("os.environ", {}, clear=True), \
+             patch.object(editorial, "_request_parsed_nvidia",
+                          return_value={"ok": True}) as n, \
+             patch.object(editorial, "request_kilo") as k:
+            self.assertEqual(editorial._request_parsed_ai([], 150, self.metrics, "draft"),
+                             {"ok": True})
+        n.assert_called_once()
+        k.assert_not_called()
+
     def test_default_nvidia_first(self):
         with patch.dict("os.environ", {"AI_PRIMARY_PROVIDER": "nvidia"}), \
              patch.object(editorial, "_request_parsed_nvidia", return_value={"ok": 1}) as n, \

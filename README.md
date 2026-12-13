@@ -8,14 +8,13 @@ The scheduled V5 editorial pipeline no longer uses Muse Ember. Recent daily runs
 showed frequent timeout/empty-response failures despite Muse retaining an
 `isFree: true` catalog flag. Muse has been removed from the keyless allowlist.
 
-The order is:
-1. NVIDIA `NVIDIA_MODEL` (then `NVIDIA_FALLBACK_MODEL`).
-2. Keyless `kilo-auto/free` only if both NVIDIA model attempts fail.
+The **default scheduled** order is NVIDIA `NVIDIA_MODEL` then `NVIDIA_FALLBACK_MODEL` only. No Muse and no Kilo Auto are automatically invoked. `kilo-auto/free` is an optional router that may choose Muse internally, so it is disabled by default.
 
 Existing retry and validation logic remains. Requests still share the FIFO
 scheduler, and invalid/incomplete articles never bypass publication checks.
-Set `AI_PRIMARY_PROVIDER=kilo` to prefer Kilo Auto over NVIDIA, or
-`AI_PRIMARY_PROVIDER=nvidia_only` to disable Kilo fallback entirely.
+Set `AI_PRIMARY_PROVIDER=nvidia` to opt into NVIDIA → Kilo Auto fallback, or
+`AI_PRIMARY_PROVIDER=kilo` to opt into Kilo Auto → NVIDIA. Both opt-ins
+can indirectly select Muse, so do not use them if you wish to exclude Muse.
 
 The obsolete Muse free-tier monitoring workflow is retired. Free-tier catalog
 status alone does not guarantee successful inference. Additional candidates

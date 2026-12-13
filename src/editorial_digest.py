@@ -352,12 +352,12 @@ def _request_parsed_nvidia(messages, max_tokens, metrics, stage):
 
 
 def _request_parsed_ai(messages, max_tokens, metrics, stage):
-    """Try NVIDIA models first and Kilo Auto Free if NVIDIA fails.
+    """Use NVIDIA-only by default; Kilo auto is an explicit opt-in.
 
-    Kilo gets one attempt. Existing NVIDIA retry and two-model fallback,
-    shared FIFO queue, and downstream semantic validation are unchanged.
+    A user can explicitly select NVIDIA then Kilo, but Kilo Auto may
+    choose Muse internally. Default only uses the NVIDIA two-model chain.
     """
-    primary = os.getenv("AI_PRIMARY_PROVIDER", "nvidia").strip().lower()
+    primary = os.getenv("AI_PRIMARY_PROVIDER", "nvidia_only").strip().lower()
     if primary == "nvidia":
         order = [("nvidia", None), ("kilo", KILO_MODEL)]
     elif primary == "kilo":
